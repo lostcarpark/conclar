@@ -35,8 +35,9 @@
  * To re-theme the site, change `--brand-tint`. For finer control, override any
  * palette step (e.g. --gray-300) or any semantic variable below it.
  *
- * Light/dark differences live entirely in the Tier-2 ramp inputs (lightmode.css
- * / darkmode.css); the Tier-3 semantic mappings here are shared by both modes.
+ * Light/dark differences live entirely in lightmode.css / darkmode.css: the
+ * Tier-2 ramp inputs, plus any mode-dependent value a ramp can't express. The
+ * Tier-3 semantic mappings here are shared by both modes.
  * Inlined palette refs adapt too, since the palette is itself mode-dependent.
  */
 :root {
@@ -103,6 +104,10 @@
   --shadow-30: color-mix(in srgb, var(--shadow-tint) 30%, transparent);
   --shadow-40: color-mix(in srgb, var(--shadow-tint) 40%, transparent);
   --shadow-50: color-mix(in srgb, var(--shadow-tint) 50%, transparent);
+  --shadow-75: color-mix(in srgb, var(--shadow-tint) 75%, transparent);
+  --shadow-80: color-mix(in srgb, var(--shadow-tint) 80%, transparent);
+
+  --overlay-12: color-mix(in srgb, var(--gray-900) 12%, transparent);
 
   /* ---- Tier 3: Semantic ---- */
   --main-bg: var(--gray-50);
@@ -131,6 +136,10 @@
 
   --program-tags-fg: var(--gray-600);
   --program-expanded-bg: var(--gray-100);
+  --status-picker-bg: var(--gray-200);
+  --status-selected-bg: var(--overlay-12);
+  --status-unset-fg: var(--brand-200);
+  --status-default-fg: var(--brand-500);
 
   --link-fg: var(--brand-700);
   --link-hover-fg: var(--brand-800);
@@ -813,6 +822,7 @@ div.switch-wrapper {
 
 .filter-tags,
 .filter-locations,
+.filter-statuses,
 .filter-search,
 .people-search,
 .filter-options,
@@ -825,6 +835,7 @@ div.switch-wrapper {
 
 .filter-tags,
 .filter-locations,
+.filter-statuses,
 .filter-search,
 .people-search,
 .filter-hide-before
@@ -911,6 +922,23 @@ div.switch-wrapper {
 .filter-container .filter-select__option--is-focused {
   background-color: var(--brand-100);
   color: var(--brand-800);
+}
+
+.filter-container .filter-select__multi-value {
+  background-color: var(--gray-200);
+}
+
+.filter-container .filter-select__multi-value__label {
+  color: var(--filter-fg);
+}
+
+.filter-container .filter-select__multi-value__remove {
+  color: var(--gray-600);
+}
+
+.filter-container .filter-select__multi-value__remove:hover {
+  background-color: var(--danger-100);
+  color: var(--danger-700);
 }
 
 .filter-container .filter-select__indicator-separator {
@@ -1130,16 +1158,296 @@ div.switch-wrapper {
   display: inline-flex;
   font-size: 1.1em;
   line-height: 1;
-  color: var(--brand-200);
+  color: var(--status-unset-fg);
 }
 
 .selection .selection-control:checked + label .selection-star {
-  color: var(--brand-500);
+  color: var(--status-default-fg);
 }
 
 .selection .selection-control:focus-visible + label .selection-star {
   outline: 2px solid currentColor;
   outline-offset: 2px;
+}
+
+/* Status button and picker, used when extra statuses are configured. */
+.status-button,
+.status-option,
+.status-chip,
+.status-filter-option {
+  --status-colour: var(--status-colour-light, var(--status-default-fg));
+}
+
+/* iOS Safari otherwise flashes a grey highlight over these on tap and
+   long-press; they show their own feedback. */
+.status-button,
+.status-option,
+.status-chip {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.status-button {
+  display: inline-block;
+  margin: 0;
+  padding: 0.2em 0.3em;
+  border: none;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.status-button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.status-button-icon {
+  display: inline-flex;
+  font-size: 1.1em;
+  color: var(--status-unset-fg);
+}
+
+.status-button-set .status-button-icon {
+  color: var(--status-colour);
+}
+
+/* The open button and the picker read as one shape: same background, and a
+   drop-shadow on their shared wrapper so neither shadows the other. */
+.status-chooser-open {
+  position: relative;
+  z-index: 20;
+  filter: var(--popover-shadow);
+}
+
+/* While open, the button grows into a chunkier tab to match the picker, on
+   every side except the one joined to the picker, with the same padding on
+   each. The closed button's sides are 0.1em wider than its top, so the side
+   margins differ from the top's by that much; together the margins cancel
+   the padding change, so nothing around the tab moves and it overlaps its
+   neighbours instead. */
+.status-button-open {
+  --status-tab-grow: 0.2rem;
+  --status-fillet: 0.35rem;
+  --status-tab-pad: calc(0.2em + var(--status-tab-grow));
+  --status-tab-side-margin: calc(0.1em - var(--status-tab-grow));
+  /* The curve beside the tab's right side makes that side look wider, so it
+     gets slightly less padding, with the margin adjusted to match. */
+  --status-tab-right-trim: 2px;
+  position: relative;
+  padding: var(--status-tab-pad)
+    calc(var(--status-tab-pad) - var(--status-tab-right-trim)) 0.2em
+    var(--status-tab-pad);
+  margin: calc(-1 * var(--status-tab-grow))
+    calc(var(--status-tab-side-margin) + var(--status-tab-right-trim)) 0
+    var(--status-tab-side-margin);
+  background-color: var(--status-picker-bg);
+  border-radius: 0.75rem 0.75rem 0 0;
+}
+
+.status-button-open-above {
+  padding: 0.2em calc(var(--status-tab-pad) - var(--status-tab-right-trim))
+    var(--status-tab-pad) var(--status-tab-pad);
+  margin: 0 calc(var(--status-tab-side-margin) + var(--status-tab-right-trim))
+    calc(-1 * var(--status-tab-grow)) var(--status-tab-side-margin);
+  border-radius: 0 0 0.75rem 0.75rem;
+}
+
+/* Curves the inside corner where the tab's side meets the picker's edge: a
+   square of the picker colour beside the tab, with a quarter circle cut out. */
+.status-button-open::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 100%;
+  width: var(--status-fillet);
+  height: var(--status-fillet);
+  background: radial-gradient(
+    circle at 100% 0,
+    transparent calc(var(--status-fillet) - 0.5px),
+    var(--status-picker-bg) var(--status-fillet)
+  );
+  pointer-events: none;
+}
+
+.status-button-open-above::after {
+  top: 0;
+  bottom: auto;
+  background: radial-gradient(
+    circle at 100% 100%,
+    transparent calc(var(--status-fillet) - 0.5px),
+    var(--status-picker-bg) var(--status-fillet)
+  );
+}
+
+.status-icon-img {
+  width: 1em;
+  height: 1em;
+  object-fit: contain;
+}
+
+/* Only the size overshoots (to about 106%); the fade uses its own curve so
+   the colour never goes past full strength. The colour changes with the shape
+   rather than fading from the old one, so the new icon never shows the old
+   colour. */
+.status-pop {
+  animation:
+    status-pop-scale 0.24s cubic-bezier(0.34, 2.2, 0.64, 1),
+    status-pop-fade 0.17s ease-out;
+}
+
+@keyframes status-pop-scale {
+  from {
+    transform: scale(0.8);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes status-pop-fade {
+  from {
+    opacity: 0.4;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.status-picker {
+  position: absolute;
+  box-sizing: border-box;
+  display: grid;
+  gap: 0.375rem;
+  padding: 0.375rem;
+  background-color: var(--status-picker-bg);
+  border-radius: 0 0.75rem 0.75rem 0.75rem;
+}
+
+.status-picker-above {
+  border-radius: 0.75rem 0.75rem 0.75rem 0;
+}
+
+.status-option {
+  position: relative;
+  box-sizing: border-box;
+  width: 6rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  min-height: 3.6rem;
+  margin: 0;
+  padding: 0.3rem;
+  border: 2px solid transparent;
+  border-radius: 0.6rem;
+  background: transparent;
+  color: var(--main-fg);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.status-option:hover {
+  background-color: var(--status-selected-bg);
+}
+
+.status-option:focus-visible {
+  outline: 2px solid var(--main-fg);
+  outline-offset: 1px;
+}
+
+.status-option-icon {
+  font-size: 1.5rem;
+  color: var(--status-colour);
+}
+
+.status-option-current {
+  border-color: var(--status-colour);
+  background-color: var(--status-selected-bg);
+}
+
+.status-option-unavailable {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.status-option-unavailable:hover {
+  background: transparent;
+}
+
+.status-clear-badge {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 50%;
+  background-color: var(--main-fg);
+  color: var(--main-bg);
+  font-size: 0.65rem;
+}
+
+.status-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.5rem 0;
+}
+
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0.3rem 0.75rem;
+  border: 1px solid var(--gray-400);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--main-fg);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.status-chip[aria-pressed="true"] {
+  border-color: var(--status-colour);
+  background-color: var(--status-selected-bg);
+}
+
+.status-chip-icon {
+  color: var(--status-colour);
+}
+
+.status-filter-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+}
+
+.status-filter-icon {
+  flex: none;
+  color: var(--status-colour);
+}
+
+.status-filter-icon-none {
+  color: var(--status-unset-fg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-pop {
+    animation: none;
+  }
 }
 
 .item {

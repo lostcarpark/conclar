@@ -46,4 +46,6 @@
   --ramp-800-med-amt: 55%;
   --ramp-900-med-amt: 40%;
   --ramp-950-med-amt: 30%;
+
+  --popover-shadow: drop-shadow(0 0.3rem 0.5rem var(--shadow-30));
 }

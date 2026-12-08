@@ -53,4 +53,18 @@
   --ramp-800-med-amt: 35%;
   --ramp-900-med-amt: 25%;
   --ramp-950-med-amt: 12%;
+
+  /* A shadow barely shows against a near-black page, so dark mode needs a much
+     denser one: a tight layer to define the edge plus a wide one for lift. */
+  --popover-shadow: drop-shadow(0 0.15rem 0.25rem var(--shadow-80))
+    drop-shadow(0 0.5rem 1.25rem var(--shadow-75));
+}
+
+/* Each configured status can set its own dark colour, so this can't come from
+   the ramp. */
+:root[data-theme="dark"] .status-button,
+:root[data-theme="dark"] .status-option,
+:root[data-theme="dark"] .status-chip,
+:root[data-theme="dark"] .status-filter-option {
+  --status-colour: var(--status-colour-dark, var(--status-default-fg));
 }

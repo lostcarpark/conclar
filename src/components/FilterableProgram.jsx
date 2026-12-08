@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import ReactSelect from "react-select";
+import { FaRegStar } from "react-icons/fa";
 import { useStoreState, useStoreActions } from "easy-peasy";
 import { Temporal } from "@js-temporal/polyfill";
 import configData from "../config.json";
@@ -8,8 +9,48 @@ import TagSelectors from "./TagSelectors";
 import ResetButton from "./ResetButton";
 import ProgramList from "./ProgramList";
 import ShowPastItems from "./ShowPastItems";
+import StatusIcon from "./StatusIcon";
 import { LocalTime } from "../utils/LocalTime";
 import { buildLocationOptions, locationMatchesSelection } from "../utils/Venues";
+import {
+  STATUSES,
+  NO_STATUS,
+  hasExtraStatuses,
+  effectiveStatusId,
+  statusColourStyle,
+} from "../Statuses";
+
+const statusFilterConfig = configData.PROGRAM.STATUS_FILTER ?? {};
+const statusOptions = [
+  ...STATUSES.map((status) => ({
+    value: status.id,
+    label: status.label,
+    status,
+  })),
+  {
+    value: NO_STATUS,
+    label: statusFilterConfig.NO_STATUS_LABEL ?? "No status",
+  },
+];
+
+function formatStatusOption(option) {
+  return (
+    <span
+      className="status-filter-option"
+      style={statusColourStyle(option.status)}
+    >
+      {option.status ? (
+        <StatusIcon status={option.status} className="status-filter-icon" />
+      ) : (
+        <FaRegStar
+          className="status-filter-icon status-filter-icon-none"
+          aria-hidden="true"
+        />
+      )}
+      {option.label}
+    </span>
+  );
+}
 
 const FilterableProgram = () => {
   const navigate = useNavigate();
@@ -33,6 +74,15 @@ const FilterableProgram = () => {
   const selTags = useStoreState((state) => state.programSelectedTags);
   const setSelTags = useStoreActions(
     (actions) => actions.setProgramSelectedTags
+  );
+  const selStatuses = useStoreState((state) => state.programSelectedStatuses);
+  const setSelStatuses = useStoreActions(
+    (actions) => actions.setProgramSelectedStatuses
+  );
+  // Only subscribe while filtering by status: otherwise every status change
+  // would re-render the whole programme instead of just the changed item.
+  const statusStore = useStoreState((state) =>
+    selStatuses.length ? state.statusStore : null
   );
   const hideBefore = useStoreState((state) => state.programHideBefore);
   const setHideBefore = useStoreActions(
@@ -164,6 +214,13 @@ const FilterableProgram = () => {
           return false;
         });
       }
+    }
+    // Filter by status.
+    if (selStatuses.length) {
+      const wanted = new Set(selStatuses.map((selected) => selected.value));
+      filtered = filtered.filter((item) =>
+        wanted.has(effectiveStatusId(statusStore, item.id))
+      );
     }
     if (LocalTime.isDuringCon(program) && !showPastItems) {
       filtered = LocalTime.filterPastItems(filtered);
@@ -317,6 +374,27 @@ const FilterableProgram = () => {
             tagConfig={configData.TAGS ?? {}}
             resetLimit={resetDisplayLimit}
           />
+          {hasExtraStatuses && (
+            <div className="filter-statuses">
+              <ReactSelect
+                placeholder={
+                  statusFilterConfig.PLACEHOLDER ?? "Select statuses"
+                }
+                aria-label={statusFilterConfig.PLACEHOLDER ?? "Select statuses"}
+                options={statusOptions}
+                formatOptionLabel={formatStatusOption}
+                isMulti
+                isSearchable={false}
+                value={selStatuses}
+                onChange={(value) => {
+                  resetDisplayLimit();
+                  setSelStatuses(value);
+                }}
+                className="filter-container"
+                classNamePrefix="filter-select"
+              />
+            </div>
+          )}
           {hideBeforeSelect}
           <div className="filter-search">
             <label htmlFor="search">Search</label>

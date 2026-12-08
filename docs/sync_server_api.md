@@ -1,6 +1,6 @@
 # Sync server API
 
-The ConClar programme guide supports syncing a user's selections (favourites) to a server so they are available across
+The ConClar programme guide supports syncing a user's selections (favourites and other statuses) to a server so they are available across
 devices. The server runs on a separate subdomain (e.g. `auth.example.com`) from the SPA (e.g.
 `guide.example.com`).
 
@@ -127,7 +127,8 @@ Content-Type: application/json
 {
   "selections": {
     "item-123": true,
-    "item-456": false
+    "item-456": false,
+    "item-789": "must-see"
   }
 }
 ```
@@ -145,9 +146,21 @@ The client sends changed selection values. The server stores them and returns no
 `app_id` is a required path parameter and SHOULD match the client's configured `APP_ID`. The server MAY validate the
 `app_id` against a list of known app ids and return a 400 Bad Request if it is not in the list.
 
-Values in `selections` MUST be JSON booleans (`true` or `false`). Non-boolean values MUST be rejected.
+Each value in `selections` is the item's status:
 
-`false` is different from an omitted key. Omitted means “no opinion”; `false` means explicitly not selected. The server
+- `true`: the item is a favourite.
+- `false`: the item explicitly has no status.
+- A non-empty string of at most 64 characters: the ID of one of the convention's extra statuses (see `STATUSES` in the
+  [config reference](config_reference.md)), such as `"must-see"`.
+
+Any other value MUST be rejected. The server MUST treat status strings as opaque: it stores and returns them unchanged
+and MUST NOT validate them against a list of statuses, because statuses are defined in the client's config.
+
+Favourites are sent as `true` rather than a string so that conventions with no extra statuses only ever send booleans.
+A server that accepts only booleans therefore keeps working for those conventions, but rejects any request containing a
+status string, so conventions that configure extra statuses need a server that accepts strings.
+
+`false` is different from an omitted key. Omitted means “no opinion”; `false` means explicitly no status. The server
 MUST store and return `false` values explicitly.
 
 The write is atomic: either all provided key/value pairs are persisted, or none are.
@@ -160,7 +173,7 @@ For this endpoint, the server MUST enforce all of the following:
 - Body MUST be valid JSON.
 - Body MUST contain a top-level `selections` object.
 - `selections` keys MUST be item IDs (opaque strings).
-- `selections` values MUST be JSON booleans (`true` or `false`).
+- `selections` values MUST be JSON booleans (`true` or `false`) or non-empty strings of at most 64 characters.
 
 If `Content-Type` is invalid, the server SHOULD return `415 Unsupported Media Type`.
 If any other rule fails, the server MUST return `400 Bad Request`.
@@ -177,7 +190,8 @@ Content-Type: application/json
 {
   "selections": {
     "item-123": true,
-    "item-456": false
+    "item-456": false,
+    "item-789": "must-see"
   }
 }
 ```
@@ -192,7 +206,8 @@ HTTP/1.1 204 No Content
 
 - `400 Bad Request` -- invalid `app_id`
 - `400 Bad Request` -- request body is invalid
-  (for example, malformed JSON, missing `selections`, or non-boolean value). No changes are persisted.
+  (for example, malformed JSON, missing `selections`, or a value that is neither a boolean nor a valid status string).
+  No changes are persisted.
 - `401 Unauthorized`
 - `405 Method Not Allowed`
 - `415 Unsupported Media Type` -- content type is not `application/json`
@@ -202,7 +217,7 @@ HTTP/1.1 204 No Content
 ## Limitations
 
 - **Last-writer-wins**: When two devices change the same item, the most recently synced change wins. If device A selects
-  an item and device B deselects it, the result depends on which syncs last, not which action the user performed last.
+  an item and device B clears it, the result depends on which syncs last, not which action the user performed last.
   This is acceptable for convention favourites.
 
 - **No real-time sync**: Changes only propagate when a device loads the page. Two devices open simultaneously won't see
@@ -227,10 +242,14 @@ function patchSelections(user, request) {
   // Validate all entries before writing any.
   const entries = Object.entries(request.body.selections);
   for (const [, selected] of entries) {
-    if (typeof selected !== "boolean") {
+    const isStatus =
+      typeof selected === "string" &&
+      selected.length > 0 &&
+      selected.length <= 64;
+    if (typeof selected !== "boolean" && !isStatus) {
       return {
         status: 400,
-        body: { error: "All selection values must be boolean" },
+        body: { error: "All selection values must be boolean or a status string" },
       };
     }
   }

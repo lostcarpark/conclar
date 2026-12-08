@@ -36,7 +36,7 @@ Copy `src/config_example.json` to `src/config.json` and customise. See the [Gett
 - `NAVIGATION.EXTRA` (array of object) — An array of extra menu links. To have no extra links, set to an empty array or omit EXTRA entirely.
 - `NAVIGATION.EXTRA[].LABEL` (string) — Text of the extra navigation link.
 - `NAVIGATION.EXTRA[].URL` (string) — URL the extra navigation link points to.
-- `NAVIGATION.EXTRA[].ICON_NAME` (string) — Name of a built-in icon to show before the label, e.g. "Home". Available names: Discord, Envelope, Facebook, Globe, Home, Instagram, Map, Mastodon, PaperPlane, Question, Sign, Ticket, Twitter, Youtube. (To add more, see iconsByName in src/components/NavIcon.js.) If both ICON_NAME and ICON_URL are given, ICON_NAME takes precedence.
+- `NAVIGATION.EXTRA[].ICON_NAME` (string) — Name of a built-in icon to show before the label, e.g. "Home". Available names: Bookmark, CheckCircle, Clock, Discord, Envelope, Eye, Facebook, Fire, Globe, Heart, Home, IdBadge, Instagram, Map, Mastodon, Microphone, PaperPlane, Play, Question, Sign, Star, Ticket, Twitter, UserCheck, Video, Youtube. (To add more, see iconsByName in src/utils/Icons.js.) If both ICON_NAME and ICON_URL are given, ICON_NAME takes precedence.
 - `NAVIGATION.EXTRA[].ICON_URL` (string) — URL of an image to use as the icon instead of a built-in one. Used only if ICON_NAME isn't given.
 - `HELP_TEXT` (object) — Text shown to new visitors to introduce the site's features.
 - `HELP_TEXT.WELCOME` (string) — Text to display to new visitors who haven't selected any programme items.
@@ -86,6 +86,17 @@ Copy `src/config_example.json` to `src/config.json` and customise. See the [Gett
 - `PROGRAM.SHARED.TITLE` (string, required) — Title of the Shared Programme Items page.
 - `PROGRAM.SHARED.DESCRIPTION` (string, required) — Descriptive text for the page showing shared items.
 - `PROGRAM.SHARED.BUTTON_LABEL` (string, required) — Text for the "Add all to My Schedule" button.
+- `PROGRAM.STATUS_FILTER` (object) — Labels for filtering by status. Only used when extra STATUSES are configured.
+- `PROGRAM.STATUS_FILTER.PLACEHOLDER` (string) — Placeholder for the status drop-down on the programme page. Defaults to "Select statuses".
+- `PROGRAM.STATUS_FILTER.NO_STATUS_LABEL` (string) — Status drop-down option for items with no status. Defaults to "No status".
+- `PROGRAM.STATUS_FILTER.ALL_LABEL` (string) — Label of the My Schedule chip that shows items with any status. Defaults to "All".
+- `STATUSES` (array of object) — Extra statuses users can give a programme item, alongside the built-in Favourite (e.g. "Must see", "Watch later"). An item has at most one status. Tapping the star sets Favourite; tapping it again, or long-pressing it, opens a picker of all statuses. If omitted or empty, the star is a simple favourite toggle. Extra statuses are only synced with a sync server that accepts string selection values (see docs/sync_server_api.md).
+- `STATUSES[].ID` (string) — Stable identifier, stored and synced for each item with this status. Keep it unchanged between deployments so users keep their statuses; the LABEL can change freely. Up to 64 letters, digits, "-" or "_", starting with a letter or digit. Must be unique, and can't be "favourite".
+- `STATUSES[].LABEL` (string) — Name of the status, shown in the picker and filters.
+- `STATUSES[].ICON_NAME` (string) — Name of a built-in icon, e.g. "Fire". Available names: Bookmark, CheckCircle, Clock, Discord, Envelope, Eye, Facebook, Fire, Globe, Heart, Home, IdBadge, Instagram, Map, Mastodon, Microphone, PaperPlane, Play, Question, Sign, Star, Ticket, Twitter, UserCheck, Video, Youtube. (To add more, see iconsByName in src/utils/Icons.js.) If both ICON_NAME and ICON_URL are given, ICON_NAME takes precedence. If neither is given, a star is used.
+- `STATUSES[].ICON_URL` (string) — URL of an image to use as the icon instead of a built-in one. COLOUR doesn't apply to images. Used only if ICON_NAME isn't given.
+- `STATUSES[].COLOUR` (any) — CSS colour of the icon, either one colour for both themes or an object with LIGHT and DARK colours. Defaults to the theme's accent colour. Choose colours with enough contrast against the background of each theme.
+- `STATUSES[].REQUIRED_TAG` (string) — If set, the status can only be chosen for items with this tag value (e.g. only items with a replay can be marked "Watch later"). It's still shown, disabled, for other items. Configure only tags that some items actually have.
 - `TAGS` (object) — Settings for the tag filter on the programme page.
 - `TAGS.PLACEHOLDER` (string) — The placeholder when selecting tags (unless separated).
 - `TAGS.SEARCHABLE` (boolean) — Whether the tag list can be searched by typing (unless separated).

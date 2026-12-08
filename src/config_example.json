@@ -93,8 +93,18 @@
       "TITLE": "Shared Program Items",
       "DESCRIPTION": "The following programme items have been shared with you. To add to your schedule, click the button at the bottom of the page.",
       "BUTTON_LABEL": "Add all to My Schedule"
+    },
+    "STATUS_FILTER": {
+      "PLACEHOLDER": "Select statuses",
+      "NO_STATUS_LABEL": "No status",
+      "ALL_LABEL": "All"
     }
   },
+  "STATUSES": [
+    { "ID": "must-see", "LABEL": "Must see", "ICON_NAME": "Fire", "COLOUR": { "LIGHT": "#b45309", "DARK": "#ffb454" } },
+    { "ID": "watch-later", "LABEL": "Watch later", "ICON_NAME": "Clock", "COLOUR": { "LIGHT": "#1d4ed8", "DARK": "#7fb8ff" }, "REQUIRED_TAG": "type:Streaming" },
+    { "ID": "went", "LABEL": "Went", "ICON_NAME": "CheckCircle", "COLOUR": { "LIGHT": "#15803d", "DARK": "#7ed99a" } }
+  ],
   "TAGS": {
     "PLACEHOLDER": "Select tags",
     "SEARCHABLE": false,

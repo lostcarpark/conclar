@@ -1,0 +1,63 @@
+import {
+  FaBookmark,
+  FaCheckCircle,
+  FaClock,
+  FaDiscord,
+  FaEnvelope,
+  FaEye,
+  FaFacebook,
+  FaFire,
+  FaGlobe,
+  FaHeart,
+  FaHome,
+  FaIdBadge,
+  FaInstagram,
+  FaMap,
+  FaMapSigns,
+  FaMastodon,
+  FaMicrophone,
+  FaPaperPlane,
+  FaPlayCircle,
+  FaQuestionCircle,
+  FaStar,
+  FaTicketAlt,
+  FaTwitter,
+  FaUserCheck,
+  FaVideo,
+  FaYoutube,
+} from "react-icons/fa";
+
+// Curated set of icons that can be referenced by name from config (e.g.
+// NAVIGATION.EXTRA[].ICON_NAME or STATUSES[].ICON_NAME). Named imports keep
+// these tree-shakeable, which is why config can't name arbitrary react-icons.
+// To offer a new icon, import it above, add it here using the name without the
+// "Fa" prefix, and add the name to the ICON_NAME descriptions in
+// configSchema.json.
+export const iconsByName = {
+  Bookmark: FaBookmark,
+  CheckCircle: FaCheckCircle,
+  Clock: FaClock,
+  Discord: FaDiscord,
+  Envelope: FaEnvelope,
+  Eye: FaEye,
+  Facebook: FaFacebook,
+  Fire: FaFire,
+  Globe: FaGlobe,
+  Heart: FaHeart,
+  Home: FaHome,
+  IdBadge: FaIdBadge,
+  Instagram: FaInstagram,
+  Map: FaMap,
+  Mastodon: FaMastodon,
+  Microphone: FaMicrophone,
+  PaperPlane: FaPaperPlane,
+  Play: FaPlayCircle,
+  Question: FaQuestionCircle,
+  Sign: FaMapSigns,
+  Star: FaStar,
+  Ticket: FaTicketAlt,
+  Twitter: FaTwitter,
+  UserCheck: FaUserCheck,
+  Video: FaVideo,
+  Youtube: FaYoutube,
+};

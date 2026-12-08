@@ -1,4 +1,5 @@
 import configData from "./config.json";
+import { FAVOURITE } from "./Statuses";
 
 const syncConfig = configData.SYNC || {};
 
@@ -53,7 +54,27 @@ export async function fetchProfile() {
   return data;
 }
 
-export async function fetchSelections() {
+// The wire format predates statuses: Favourite travels as `true` and no status
+// as `false`, so favourite-only conventions send exactly what servers built for
+// boolean selections accept. Only extra statuses are sent as their ID string.
+function toWire(status) {
+  if (status === null) {
+    return false;
+  }
+  return status === FAVOURITE ? true : status;
+}
+
+function fromWire(value) {
+  if (value === true) {
+    return FAVOURITE;
+  }
+  if (typeof value === "string" && value !== "") {
+    return value;
+  }
+  return null;
+}
+
+export async function fetchStatuses() {
   const response = await fetch(getSelectionsUrl(), {
     credentials: "include",
   });
@@ -64,16 +85,16 @@ export async function fetchSelections() {
     throw new Error(`Selections fetch failed: ${response.status}`);
   }
   const data = await response.json();
-  const selections = {};
-  for (const [id, selected] of Object.entries(data.selections || {})) {
-    selections[id] = { selected: !!selected, dirty: false };
+  const statuses = {};
+  for (const [id, value] of Object.entries(data.selections || {})) {
+    statuses[id] = { status: fromWire(value), dirty: false };
   }
-  return selections;
+  return statuses;
 }
 
-export function getDirtySelections(selections) {
+export function getDirtyStatuses(statuses) {
   const dirty = {};
-  for (const [id, entry] of Object.entries(selections)) {
+  for (const [id, entry] of Object.entries(statuses)) {
     if (entry.dirty) {
       dirty[id] = entry;
     }
@@ -81,10 +102,10 @@ export function getDirtySelections(selections) {
   return dirty;
 }
 
-export async function pushSelections(selections) {
+export async function pushStatuses(statuses) {
   const body = { selections: {} };
-  for (const [id, entry] of Object.entries(selections)) {
-    body.selections[id] = !!entry.selected;
+  for (const [id, entry] of Object.entries(statuses)) {
+    body.selections[id] = toWire(entry.status);
   }
   if (Object.keys(body.selections).length === 0) {
     return {};
@@ -103,13 +124,13 @@ export async function pushSelections(selections) {
   }
   // Mark pushed entries as clean.
   const clean = {};
-  for (const [id, selected] of Object.entries(body.selections)) {
-    clean[id] = { selected: !!selected, dirty: false };
+  for (const [id, entry] of Object.entries(statuses)) {
+    clean[id] = { status: entry.status, dirty: false };
   }
-  return { selections: clean };
+  return { statuses: clean };
 }
 
-export function mergeSelections(local, server) {
+export function mergeStatuses(local, server) {
   const merged = {};
   const allIds = new Set([
     ...Object.keys(local),

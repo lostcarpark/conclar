@@ -13,7 +13,8 @@ app.use(cookieParser());
 // --- Session store (in-memory) ---
 
 const sessions = new Map(); // token -> { userId, displayName }
-const users = new Map(); // userId -> { selectionsByApp: { appId: { itemId: bool } } }
+const users = new Map(); // userId -> { selectionsByApp: { appId: { itemId: boolean | string } } }
+const MAX_STATUS_LENGTH = 64;
 
 function getSession(req) {
   const token = req.cookies.session;
@@ -192,8 +193,9 @@ app.patch(`${BASE_PATH}/apps/:app_id/selections`, express.json(), (req, res) => 
 
   const entries = Object.entries(req.body.selections);
   for (const [, selected] of entries) {
-    if (typeof selected !== "boolean") {
-      return res.status(400).json({ error: { code: "invalid_request", message: "All selection values must be boolean" } });
+    const isStatus = typeof selected === "string" && selected.length > 0 && selected.length <= MAX_STATUS_LENGTH;
+    if (typeof selected !== "boolean" && !isStatus) {
+      return res.status(400).json({ error: { code: "invalid_request", message: `All selection values must be boolean or a non-empty string of at most ${MAX_STATUS_LENGTH} characters` } });
     }
   }
 

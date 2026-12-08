@@ -9,6 +9,7 @@
     "ics": "^3.12.0",
     "prop-types": "^15.8.1",
     "react": "^19.2.7",
+    "react-aria": "^3.54.0",
     "react-dom": "^19.2.7",
     "react-icons": "^5.7.0",
     "react-markdown": "^10.1.0",
