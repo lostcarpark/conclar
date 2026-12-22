@@ -2,11 +2,11 @@ import { useStoreState, useStoreActions } from "easy-peasy";
 import { useParams } from "react-router-dom";
 import configData from "../config.json";
 import ProgramList from "./ProgramList";
+import { FAVOURITE } from "../Statuses";
 
 const ItemByIdList = () => {
-  const { addSelection } = useStoreActions((actions) => ({
-    addSelection: actions.addSelectionAndSync,
-  }));
+  const setStatus = useStoreActions((actions) => actions.setStatusAndSync);
+  const getStatus = useStoreState((state) => state.getStatus);
 
   const params = useParams();
   const itemIds = params.idList.split("~");
@@ -29,7 +29,11 @@ const ItemByIdList = () => {
           className="button-add-all"
           onClick={() => {
             itemIds.forEach((id) => {
-              addSelection(id);
+              // Leave items that already have a status alone, so "Must see"
+              // isn't downgraded to Favourite.
+              if (getStatus(id) === null) {
+                setStatus({ id, status: FAVOURITE });
+              }
             });
           }}
         >

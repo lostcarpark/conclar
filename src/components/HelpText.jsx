@@ -1,9 +1,10 @@
 import { useStoreState, useStoreActions } from "easy-peasy";
 import { FaTimes } from "react-icons/fa";
 import configData from "../config.json";
+import { useMySchedule } from "../useMySchedule";
 
 const HelpText = () => {
-  const mySchedule = useStoreState((state) => state.getMySchedule);
+  const mySchedule = useMySchedule();
   const helpTextDismissed = useStoreState((state) => state.helpTextDismissed);
   const setHelpTextDismissed = useStoreActions(
     (actions) => actions.setHelpTextDismissed

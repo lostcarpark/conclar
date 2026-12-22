@@ -5,12 +5,12 @@ import useMeasure from "react-use-measure";
 import { useSpring, animated } from "react-spring";
 import { IoChevronDownCircle } from "react-icons/io5";
 import { HiLink } from "react-icons/hi";
-import { FaStar, FaRegStar } from "react-icons/fa";
 import { HiCalendarDays } from "react-icons/hi2";
 import ItemLink from "./ItemLink";
 import Location from "./Location";
 import Tag from "./Tag";
 import Participant from "./Participant";
+import StatusButton from "./StatusButton";
 import configData from "../config.json";
 import PropTypes from "prop-types";
 import { Temporal } from "@js-temporal/polyfill";
@@ -23,12 +23,6 @@ const ProgramItem = ({ item, forceExpanded = false, now }) => {
   const showLocalTime = useStoreState((state) => state.showLocalTime);
   const show12HourTime = useStoreState((state) => state.show12HourTime);
   const timeZoneIsShown = useStoreState((state) => state.timeZoneIsShown);
-
-  const selected = useStoreState((state) => state.isSelected(item.id));
-  const { addSelection, removeSelection } = useStoreActions((actions) => ({
-    addSelection: actions.addSelectionAndSync,
-    removeSelection: actions.removeSelectionAndSync,
-  }));
 
   const expanded = useStoreState((state) => state.isExpanded(item.id));
   const { expandItem, collapseItem } = useStoreActions((actions) => ({
@@ -43,11 +37,6 @@ const ProgramItem = ({ item, forceExpanded = false, now }) => {
         if (window.getSelection().toString() === "") collapseItem(item.id);
       } else expandItem(item.id);
     }
-  }
-
-  function handleSelected(event) {
-    if (event.target.checked) addSelection(item.id);
-    else removeSelection(item.id);
   }
 
   function getRelativeTime(item) {
@@ -244,23 +233,7 @@ const ProgramItem = ({ item, forceExpanded = false, now }) => {
   return (
     <div id={id} className="item">
       <div className="item-selection">
-        <div className="selection">
-          <input
-            id={"select_" + id}
-            type="checkbox"
-            className="selection-control"
-            checked={selected}
-            onChange={handleSelected}
-          />
-          <label htmlFor={"select_" + id}>
-            <span className="selection-star" aria-hidden="true">
-              {selected ? <FaStar /> : <FaRegStar />}
-            </span>
-            <span className="sr-only">
-              {(selected ? "Unselect " : "Select ") + item.title}
-            </span>
-          </label>
-        </div>
+        <StatusButton item={item} />
       </div>
       <div className="item-entry" onClick={toggleExpanded}>
         <button

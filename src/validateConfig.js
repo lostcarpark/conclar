@@ -27,6 +27,7 @@ export function validateConfig(configData) {
   try {
     validateDataSourceConfig(configData, errors);
     validateVenuesConfig(configData, errors);
+    validateStatusesConfig(configData, errors);
   } catch {
     // configData didn't match the expected shape closely enough for these
     // checks to run; the schema errors above already explain why.
@@ -128,6 +129,16 @@ function validateDataSourceConfig(configData, errors) {
  * @param {object} configData Parsed contents of config.json.
  * @param {string[]} errors Accumulator for problem descriptions.
  */
+function validateStatusesConfig(configData, errors) {
+  const seenIds = new Set();
+  for (const status of configData.STATUSES ?? []) {
+    if (seenIds.has(status.ID)) {
+      errors.push(`STATUSES contains duplicate ID "${status.ID}".`);
+    }
+    seenIds.add(status.ID);
+  }
+}
+
 function validateVenuesConfig(configData, errors) {
   if (configData.VENUES === undefined) return;
 

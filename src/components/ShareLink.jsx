@@ -1,12 +1,11 @@
-import { useStoreState } from "easy-peasy";
+import PropTypes from "prop-types";
 import { Link } from "react-router-dom";
 import QRCode from "react-qr-code";
 import configData from "../config.json";
 
-const ShareLink = () => {
-  const mySchedule = useStoreState((state) => state.getMySchedule);
-  // Don't show share link(s) unless there are items in mySchedule.
-  if (mySchedule.length === 0) return <></>;
+const ShareLink = ({ items }) => {
+  // Don't show share link(s) unless there are items to share.
+  if (items.length === 0) return <></>;
   const links = [];
   let key = 0;
   function addLink(linkItems, multi) {
@@ -31,7 +30,7 @@ const ShareLink = () => {
     );
   }
   let linkItems = "";
-  mySchedule.forEach((item) => {
+  items.forEach((item) => {
     // If item would make link exceed maximum length, form link and move on to next one.
     if (
       (linkItems.length + item.id.length) >
@@ -66,6 +65,10 @@ const ShareLink = () => {
       {links}
     </div>
   );
+};
+
+ShareLink.propTypes = {
+  items: PropTypes.array.isRequired,
 };
 
 export default ShareLink;

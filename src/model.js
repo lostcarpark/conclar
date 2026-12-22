@@ -1,14 +1,12 @@
 import { action, thunk, computed } from "easy-peasy";
 import { ProgramData } from "./ProgramData";
-import { ProgramSelection } from "./ProgramSelection";
+import { ProgramStatus } from "./ProgramStatus";
 import { LocalTime } from "./utils/LocalTime";
 import * as SyncService from "./SyncService";
 import configData from "./config.json";
 
-function getSelectedIdsFromStore(selectionStore) {
-  return Object.keys(selectionStore).filter(
-    (id) => selectionStore[id].selected
-  );
+function hasStatus(entry) {
+  return !!entry && entry.status !== null;
 }
 
 let pushInFlight = null;
@@ -27,7 +25,7 @@ async function coalescedSync(actions) {
   async function run() {
     do {
       pushNeeded = false;
-      await actions.syncSelections();
+      await actions.syncStatuses();
     } while (pushNeeded);
   }
 
@@ -39,11 +37,8 @@ async function coalescedSync(actions) {
   }
 }
 
-function updateLocalStore(selectionStore, userId) {
-  ProgramSelection.setSelectionStore(
-    { version: 2, selections: selectionStore },
-    userId
-  );
+function updateLocalStore(statusStore, userId) {
+  ProgramStatus.setStatusStore(statusStore, userId);
 }
 
 const model = {
@@ -69,12 +64,12 @@ const model = {
   showPastItems: LocalTime.getStoredPastItems(),
   expandedItems: [],
   programDisplayLimit: localStorage.getItem("program_display_limit"),
-  selectionStore: ProgramSelection.getSelectionStore().selections,
-  mySelections: ProgramSelection.getSelectedIds(),
+  statusStore: ProgramStatus.getStatusStore(),
   currentUserId: null,
   userProfile: null,
   programSelectedLocations: [],
   programSelectedTags: {},
+  programSelectedStatuses: [],
   programHideBefore: "",
   programSearch: "",
   peopleSelectedTags: {},
@@ -115,23 +110,22 @@ const model = {
         const userId = profile.id;
         actions.setCurrentUserId(userId);
 
-        // Migrate anonymous selections into the user-specific store.
-        // Only carry over true selections — false values from anonymous browsing
-        // should not override the user's actual server state.
-        const anonStore = ProgramSelection.getSelectionStore().selections;
-        const anonSelections = Object.fromEntries(
-          Object.entries(anonStore).filter(([, entry]) => entry.selected)
+        // Migrate anonymous statuses into the user-specific store.
+        // Only carry over items that have a status — clearing a status while
+        // browsing anonymously should not override the user's server state.
+        const anonStore = ProgramStatus.getStatusStore();
+        const anonStatuses = Object.fromEntries(
+          Object.entries(anonStore).filter(([, entry]) => hasStatus(entry))
         );
-        const userStore = ProgramSelection.getSelectionStore(userId).selections;
-        const merged = SyncService.mergeSelections(anonSelections, userStore);
-        actions.setSelectionStore(merged);
-        ProgramSelection.clearSelectionStore();
+        const userStore = ProgramStatus.getStatusStore(userId);
+        const merged = SyncService.mergeStatuses(anonStatuses, userStore);
+        actions.setStatusStore(merged);
+        ProgramStatus.clearStatusStore();
 
-        await actions.syncSelections({ fullSync: true });
+        await actions.syncStatuses({ fullSync: true });
       } else {
         actions.setCurrentUserId(null);
-        const anonStore = ProgramSelection.getSelectionStore().selections;
-        actions.setSelectionStore(anonStore);
+        actions.setStatusStore(ProgramStatus.getStatusStore());
       }
     } catch (e) {
       console.warn("Profile fetch failed:", e);
@@ -139,7 +133,7 @@ const model = {
     }
   }),
 
-  syncSelections: thunk(async (actions, payload, { getState }) => {
+  syncStatuses: thunk(async (actions, payload, { getState }) => {
     if (!SyncService.isSyncEnabled()) {
       return;
     }
@@ -152,35 +146,35 @@ const model = {
       // On full sync (page load), GET and merge everything from the server
       // so the user sees other devices' changes.
       if (fullSync) {
-        const serverSelections = await SyncService.fetchSelections();
-        if (!serverSelections) {
+        const serverStatuses = await SyncService.fetchStatuses();
+        if (!serverStatuses) {
           return;
         }
         // Start from server state, then layer any unsynced local changes on top.
-        const localDirty = SyncService.getDirtySelections(getState().selectionStore);
-        const merged = { ...serverSelections, ...localDirty };
-        actions.setSelectionStore(merged);
+        const localDirty = SyncService.getDirtyStatuses(getState().statusStore);
+        const merged = { ...serverStatuses, ...localDirty };
+        actions.setStatusStore(merged);
       }
 
-      const localStore = getState().selectionStore;
-      const dirty = SyncService.getDirtySelections(localStore);
-      const pushResult = await SyncService.pushSelections(dirty);
+      const localStore = getState().statusStore;
+      const dirty = SyncService.getDirtyStatuses(localStore);
+      const pushResult = await SyncService.pushStatuses(dirty);
       if (pushResult.unauthorized) {
         return;
       }
-      if (pushResult.selections) {
-        const current = getState().selectionStore;
+      if (pushResult.statuses) {
+        const current = getState().statusStore;
         const updated = { ...current };
-        for (const [id, entry] of Object.entries(pushResult.selections)) {
+        for (const [id, entry] of Object.entries(pushResult.statuses)) {
           // Only update entries that haven't changed since the push started.
-          if (current[id].selected === dirty[id].selected) {
+          if (current[id].status === dirty[id].status) {
             updated[id] = entry;
           }
         }
-        actions.setSelectionStore(updated);
+        actions.setStatusStore(updated);
       }
     } catch (e) {
-      console.warn("Selection sync failed:", e);
+      console.warn("Status sync failed:", e);
     }
   }),
 
@@ -249,7 +243,7 @@ const model = {
     const wasOffline = !getState().onLine;
     actions._setOnLine(onLine);
     if (wasOffline && onLine) {
-      await actions.syncSelections({ fullSync: true });
+      await actions.syncStatuses({ fullSync: true });
     }
   }),
   _setOnLine: action((state, onLine) => {
@@ -274,7 +268,9 @@ const model = {
     state.expandedItems = [];
   }),
   expandSelected: action((state) => {
-    state.expandedItems = [...state.mySelections];
+    state.expandedItems = Object.keys(state.statusStore).filter((id) =>
+      hasStatus(state.statusStore[id])
+    );
   }),
   collapseSelected: action((state) => {
     state.expandedItems = [];
@@ -300,6 +296,9 @@ const model = {
   setProgramSelectedTags: action((state, selectedTags) => {
     state.programSelectedTags = selectedTags;
   }),
+  setProgramSelectedStatuses: action((state, selectedStatuses) => {
+    state.programSelectedStatuses = selectedStatuses;
+  }),
   setProgramHideBefore: action((state, hideBefore) => {
     state.programHideBefore = hideBefore;
   }),
@@ -313,6 +312,7 @@ const model = {
       newTags[tag] = [];
     }
     state.programSelectedTags = newTags;
+    state.programSelectedStatuses = [];
     state.programHideBefore = "";
     state.programSearch = "";
   }),
@@ -331,11 +331,10 @@ const model = {
     state.peopleSearch = "";
   }),
 
-  // Actions for selected items.
-  setSelectionStore: action((state, selections) => {
-    state.selectionStore = selections;
-    state.mySelections = getSelectedIdsFromStore(selections);
-    updateLocalStore(selections, state.currentUserId);
+  // Actions for item statuses.
+  setStatusStore: action((state, statuses) => {
+    state.statusStore = statuses;
+    updateLocalStore(statuses, state.currentUserId);
   }),
   setCurrentUserId: action((state, userId) => {
     state.currentUserId = userId;
@@ -343,22 +342,9 @@ const model = {
   setUserProfile: action((state, profile) => {
     state.userProfile = profile;
   }),
-  setSelection: action((state, selection) => {
-    state.mySelections = selection;
-  }),
-  addSelection: action((state, id) => {
-    if (!state.mySelections.includes(id)) {
-      state.mySelections.push(id);
-    }
-    state.selectionStore[id] = { selected: true, dirty: true };
-    updateLocalStore(state.selectionStore, state.currentUserId);
-  }),
-  removeSelection: action((state, id) => {
-    state.mySelections = state.mySelections.filter(
-      (selection) => selection !== id
-    );
-    state.selectionStore[id] = { selected: false, dirty: true };
-    updateLocalStore(state.selectionStore, state.currentUserId);
+  setStatus: action((state, { id, status }) => {
+    state.statusStore[id] = { status, dirty: true };
+    updateLocalStore(state.statusStore, state.currentUserId);
   }),
 
   setShowSyncWarning: action((state, show) => {
@@ -369,20 +355,10 @@ const model = {
     }
   }),
 
-  // Thunks for sync-aware selection changes.
-  addSelectionAndSync: thunk(async (actions, id, { getState }) => {
-    actions.addSelection(id);
-    if (SyncService.isSyncEnabled() && !syncWarningShown) {
-      const state = getState();
-      if (state.userProfile && !state.userProfile.authenticated && !state.userProfile.error) {
-        syncWarningShown = true;
-        actions.setShowSyncWarning(true);
-      }
-    }
-    await coalescedSync(actions);
-  }),
-  removeSelectionAndSync: thunk(async (actions, id, { getState }) => {
-    actions.removeSelection(id);
+  // Thunk for sync-aware status changes. Payload: { id, status }, where status
+  // is a status ID or null to clear.
+  setStatusAndSync: thunk(async (actions, payload, { getState }) => {
+    actions.setStatus(payload);
     if (SyncService.isSyncEnabled() && !syncWarningShown) {
       const state = getState();
       if (state.userProfile && !state.userProfile.authenticated && !state.userProfile.error) {
@@ -409,6 +385,7 @@ const model = {
     if (state.programSelectedLocations.length > 0) return true;
     for (const tag in state.programSelectedTags)
       if (state.programSelectedTags[tag].length > 0) return true;
+    if (state.programSelectedStatuses.length > 0) return true;
     if (state.programHideBefore.length > 0) return true;
     if (state.programSearch.length > 0) return true;
     return false;
@@ -419,8 +396,8 @@ const model = {
     if (state.peopleSearch.length > 0) return true;
     return false;
   }),
-  isSelected: computed((state) => {
-    return (id) => state.mySelections.find((item) => item === id) || false;
+  getStatus: computed((state) => {
+    return (id) => state.statusStore[id]?.status ?? null;
   }),
   isExpanded: computed((state) => {
     return (id) => state.expandedItems.find((item) => item === id) || false;
@@ -435,16 +412,15 @@ const model = {
   }),
   allSelectedExpanded: computed((state) => {
     // Loop through all items in progrm. If any not found in expanded list, return false.
-    for (let item of state.mySelections)
-      if (!state.expandedItems.find((id) => item === id)) return false;
+    for (const id in state.statusStore)
+      if (
+        hasStatus(state.statusStore[id]) &&
+        !state.expandedItems.find((expandedId) => expandedId === id)
+      )
+        return false;
     // All found, so can return true.
     return true;
   }),
-  getMySchedule: computed((state) =>
-    state.program.filter((item) =>
-      state.mySelections.find((id) => item.id === id)
-    )
-  ),
 };
 
 export default model;
